@@ -384,6 +384,9 @@
   },
   "tag": {
     "suggest_keywords": "Suggest keywords",
+    "keyword_model": "Keyword model",
+    "keyword_builtin": "Lap built-in",
+    "keyword_qwen": "Qwen (local)",
     "keyword_progress": "Analyzing photo {current} of {total}",
     "keyword_processed": "Analyzed {count} of {total} photos",
     "save_ready_tags": "Stop and save ready tags",
