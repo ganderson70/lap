@@ -849,22 +849,28 @@ test('combined keyword suggestions retain their photo assignments and share excl
   const dialog = await readFile(new URL('../src/components/TaggingDialog.vue', import.meta.url), 'utf8');
   const props = { fileIds: [10, 20], batchPhotoIds: [10, 20] };
   const keywordSources = ref(new Map());
+  const keywordModel = ref("builtin");
+  const commands = [];
   const generating = ref(false);
   const code = ['toggleKeyword', 'getKeywordsByFile', 'clearKeywords', 'generateKeywords']
     .map(name => componentFunction(dialog, name)).join('\n');
   const setup = new Function(
     'props', 'keywordSources', 'excludedKeywords', 'processedPhotos', 'keywordErrors', 'generating', 'stopAfterPhoto', 'keywordSaveFailed',
-    'libConfig', 'config', 'SMART_TAG_CATEGORIES', 'invoke',
+    'libConfig', 'config', 'SMART_TAG_CATEGORIES', 'keywordModel', 'getRawDisplayOptions', 'invoke',
     'let keywordRequest = 0, disposed = false;\n'
       + ts.transpile(code, { target: ts.ScriptTarget.ES2022 })
       + '\nreturn { generateKeywords, toggleKeyword, getKeywordsByFile };',
   );
   const { generateKeywords, toggleKeyword, getKeywordsByFile } = setup(
     props, keywordSources, ref(new Set()), ref(0), ref([]), generating, ref(false), ref(false),
-    { _libraryId: 'library' }, { smartTagSearchThreshold: 0.25 }, [],
-    async (_, { fileId }) => fileId === 10 ? ['bird', 'water'] : ['boat', 'water'],
+    { _libraryId: 'library' }, { smartTagSearchThreshold: 0.25 }, [], keywordModel, () => ({ mode: 'embedded' }),
+    async (command, args) => {
+      commands.push([command, args]);
+      return args.fileId === 10 ? ['bird', 'water'] : ['boat', 'water'];
+    },
   );
   await generateKeywords();
+  assert.deepEqual(commands.map(([command]) => command), ['generate_keywords', 'generate_keywords']);
   assert.deepEqual([...keywordSources.value.keys()], ['bird', 'water', 'boat']);
   assert.deepEqual(getKeywordsByFile(), new Map([[10, ['bird', 'water']], [20, ['water', 'boat']]]));
   toggleKeyword('water');
@@ -873,7 +879,11 @@ test('combined keyword suggestions retain their photo assignments and share excl
 
   props.fileIds = [10];
   props.batchPhotoIds = [];
+  keywordModel.value = 'qwen';
   await generateKeywords();
+  assert.deepEqual(commands.at(-1), ['generate_qwen_keywords', {
+    libraryId: 'library', fileId: 10, rawDisplayOptions: { mode: 'embedded' },
+  }]);
   assert.deepEqual(getKeywordsByFile(), new Map([[10, ['bird', 'water']]]));
   toggleKeyword('bird');
   toggleKeyword('water');

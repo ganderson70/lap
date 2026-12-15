@@ -62,3 +62,29 @@ Run `python -m unittest discover` from the repository root to discover the downl
 These tests execute the actual Bash downloaders in temporary layouts, replacing only the network transport to exercise corrupt caches, corrupt successful responses, and failed transfers. Real upstream clean-download/cache smoke evidence is recorded in the Phase 1 verification artifact under `.context/`.
 
 `.github/workflows/test-downloaders.yml` runs Bash syntax checks and the downloader-only suite on Linux and macOS for pull requests and `main` pushes that change `scripts/**` or that workflow. It also supports manual dispatch. The suite uses no upstream downloads or build secrets.
+
+## Optional offline Qwen keywords
+
+On Apple silicon Macs, Lap can use a local MLX copy of Qwen2.5-VL-3B-Instruct for keyword suggestions. The optional model download is about 3.1 GB. The following setup uses Python 3.12 and was tested on macOS 27.
+
+Run these commands while online to install the runtime and download the model. For a debug build, use `com.julyx10.lap.debug` in the path.
+
+```bash
+qwen_dir="$HOME/Library/Application Support/com.julyx10.lap/qwen"
+mkdir -p "$qwen_dir"
+python3.12 -m venv "$qwen_dir/venv"
+"$qwen_dir/venv/bin/python" -m pip install "mlx-vlm==0.8.4"
+"$qwen_dir/venv/bin/python" - "$qwen_dir/model" <<'PYTHON'
+import sys
+from huggingface_hub import snapshot_download
+
+snapshot_download(
+    "mlx-community/Qwen2.5-VL-3B-Instruct-4bit",
+    revision="46d4cf06a06ffc1a766c214174f9cbed2f45bcab",
+    allow_patterns=["*.json", "*.safetensors", "*.txt", "*.jinja"],
+    local_dir=sys.argv[1],
+)
+PYTHON
+```
+
+Open **Edit tags**, choose **Qwen (local)**, and click **Suggest keywords**. Lap runs inference offline and passes only a locally available preview to the model process. Review the suggestions and save the tags you want.

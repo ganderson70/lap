@@ -17,6 +17,11 @@
     >
     <section class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
       <div v-if="(photo && fileIds.length === 1) || batchPhotoIds.length" class="flex shrink-0 flex-wrap items-center gap-2">
+        <select v-if="qwenAvailable" v-model="keywordModel" class="select select-sm" :aria-label="$t('tag.keyword_model')"
+          :disabled="generating || isApplyingTags" @change="clearKeywords">
+          <option value="builtin">{{ $t('tag.keyword_builtin') }}</option>
+          <option value="qwen">{{ $t('tag.keyword_qwen') }}</option>
+        </select>
         <button type="button" class="t-button-default" :disabled="!canEditTags || !!editor || generating"
           @click="generateKeywords">{{ $t('tag.suggest_keywords') }}</button>
         <button v-if="generating && batchPhotoIds.length" type="button" class="t-button-default"
@@ -219,6 +224,7 @@ import {
   type LibraryTag,
 } from "@/common/tagTree";
 import { invoke } from "@tauri-apps/api/core";
+import { getRawDisplayOptions } from "@/common/rawDisplay";
 import { SMART_TAG_CATEGORIES } from "@/common/smartTags";
 import { config, libConfig } from "@/common/config";
 import { useUIStore } from "@/stores/uiStore";
@@ -390,6 +396,8 @@ function edit() {
   while (names.has(name.toLocaleLowerCase())) name = `${base} ${++index}`;
   editor.value = { id: null, name, parent: null };
 }
+const qwenAvailable = ref(false);
+const keywordModel = ref<"builtin" | "qwen">("builtin");
 const generating = ref(false);
 const processedPhotos = ref(0);
 const keywordErrors = ref<string[]>([]);
@@ -443,7 +451,9 @@ async function generateKeywords() {
     "butterfly", "dog", "cat", "bridge", "boat", "train", "airplane", "snow", "sunset"]) {
     subjects.push({ name, prompt: `a photograph of ${name}`, threshold });
   }
-  const suggest = (fileId: number) => invoke<string[]>("generate_keywords", { libraryId, fileId, subjects });
+  const suggest = keywordModel.value === "qwen"
+    ? (fileId: number) => invoke<string[]>("generate_qwen_keywords", { libraryId, fileId, rawDisplayOptions: getRawDisplayOptions() })
+    : (fileId: number) => invoke<string[]>("generate_keywords", { libraryId, fileId, subjects });
   const ids = props.batchPhotoIds.length ? props.batchPhotoIds : [props.fileIds[0]];
   try {
     for (const fileId of ids) {
@@ -745,6 +755,11 @@ function handleKeyDown(event: KeyboardEvent) {
   }
 }
 onMounted(async () => {
+  if ((props.photo && props.fileIds.length === 1) || props.batchPhotoIds.length) {
+    void invoke<boolean>("qwen_keywords_available").then(available => {
+      if (!disposed) qwenAvailable.value = available;
+    }).catch(() => {});
+  }
   uiStore.pushInputHandler("TaggingDialog");
   window.addEventListener("keydown", handleKeyDown);
   tagListObserver = new ResizeObserver(() => {

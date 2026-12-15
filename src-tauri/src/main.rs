@@ -43,6 +43,7 @@ mod t_tags;
 mod t_motion_photo;
 mod t_pasteboard;
 mod t_protocol;
+mod t_qwen;
 mod t_similar;
 mod t_sqlite;
 mod t_storage;
@@ -429,6 +430,8 @@ async fn main() {
             t_cmds::cancel_multilingual_image_search_model_download,
             t_cmds::generate_embedding,
             t_cmds::generate_keywords,
+            t_qwen::qwen_keywords_available,
+            t_qwen::generate_qwen_keywords,
             t_cmds::search_similar_images,
             // person (face recognition)
             t_cmds::index_faces,
